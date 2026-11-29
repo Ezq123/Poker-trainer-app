@@ -58,6 +58,8 @@ label.tg input{width:18px;height:18px;accent-color:var(--felt)}
 .verdict .big{font-family:"Barlow Condensed",sans-serif;font-size:30px;line-height:1.1}
 .verdict .ok{color:var(--ok)}.verdict .bad{color:var(--red)}
 .verdict p{margin:6px 0 0;color:var(--mute);font-size:15px}
+.verdict .why1{color:var(--ink);font-size:16px}
+.verdict .hcat{font-size:14px;max-width:65ch}
 .next{margin-top:12px;background:var(--felt);color:#fff;border:0;font-weight:600}
 .rg{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:2px;margin-top:12px;max-width:560px}
 .rg div{aspect-ratio:1;display:grid;place-items:center;font-size:clamp(8px,1.4vw,12px);font-weight:600;border-radius:3px;background:var(--cell);color:var(--mute)}
@@ -220,18 +222,19 @@ const WHY={
  "suited broadways":"Suited broadways maken top pair met een goede kicker, flushes en straights. Ze zijn speelbaar vanuit bijna elke positie.",
  "offsuit broadways":"Offsuit broadways (KJo, QTo, JTo) lijken mooi, maar zijn vaak gedomineerd en maken weinig sterke draws. Positie bepaalt alles.",
  "suited connectors":"Suited connectors en gappers verdienen hun geld met straights en flushes. Daarvoor heb je positie en diepe stacks nodig; top pair is zelden genoeg.",
- "suited met lage kicker":"Kxs/Qxs/Jxs met een lage kicker hebben flushpotentieel, maar top pair met een slechte kicker. Alleen speelbaar als steal in late positie of als verdediging in de BB.",
+ "suited met lage kicker":"Suited handen met een lage kicker of groot gat (zoals K5s, Q6s, T6s) hebben flushpotentieel, maar maken top pair met een slechte kicker en weinig straights. Alleen speelbaar als steal in late positie of als verdediging in de BB.",
  "zwakke offsuit handen":"Zwakke offsuit handen hebben weinig equity en weinig speelbaarheid. Ze zijn alleen te openen als er bijna niemand meer achter je zit."};
 const DIR={los:"te los",strak:"te strak",passief:"te passief",agressief:"te agressief"};
 const dir=m=>m.r==="Fold"?"los":m.a==="Fold"?"strak":m.a==="Call"?"passief":"agressief";
 const isVal=h=>{const a=v(h[0]),b=v(h[1]);return h.length===2?a>=8:(a>=10&&b>=10)||(h[0]==="A"&&b>=9)};
 function logic(s,m){const h=m.h,beh=5-POS.indexOf(s.hero),d=dir(m);
-  if(s.grp==="rfi"){if(d==="los")return`Vanaf ${s.hero} zitten nog ${beh} spelers achter je die wakker kunnen worden. ${h} is niet sterk genoeg om tegen die kans op te openen.`;
+  if(s.grp==="rfi"){if(d==="los")return beh<=2?`Ook vanaf ${s.hero} is ${h} te zwak: ${beh===1?"de BB verdedigt":"de blinds verdedigen"} vaak, en dan speel je een hand die zelden iets sterks maakt${s.hero==="SB"?", zonder positie":""}.`:`Vanaf ${s.hero} zitten nog ${beh} spelers achter je die wakker kunnen worden. ${h} is niet sterk genoeg om tegen die kans op te openen.`;
     return s.hero==="BTN"||s.hero==="SB"?`Vanaf ${s.hero} hoef je alleen nog langs ${beh===1?"de BB":"SB en BB"}. Die folden vaak${s.hero==="BTN"?", en jij hebt postflop positie":""}: ${h} maakt als steal al winst.`:`Ook met ${beh} spelers achter je is ${h} sterk genoeg om te openen.`}
-  if(d==="los")return`Tegen een ${s.opener}-open is ${h} te zwak: je bent vaak gedomineerd door zijn range${s.hero==="BTN"?"":", en je speelt uit positie"}.${s.id==="sbbtn"?" Uit de SB bestaat callen niet; dan is folden de enige andere optie.":""}`;
-  if(d==="strak"){if(m.r==="Call")return s.hero==="BB"?`In de BB betaal je 1,5bb om een pot van 5,5bb te spelen: je hebt maar zo'n 27% equity nodig. ${h} haalt dat ruim, ook al voelt hij zwak.`:`${h} doet het goed genoeg tegen een ${s.opener}-range om met positie door te spelen.`;
+  if(d==="los"){const oop=s.hero==="SB"||s.hero==="BB"?", en je speelt uit positie":"",dom=h.length===3&&v(h[0])>=8&&cat(h)!=="suited connectors";
+    return(h.length===2&&m.a==="3-bet"?`${h} is te zwak om voor value te 3-betten: word je gecalld, dan speel je een grote pot met een klein paar dat op de meeste flops overcards krijgt${oop}.`:h.length===2?`Met ${h} reken je op een set (ongeveer 1 op 8,5). Tegen een ${s.opener}-open, met nog spelers achter je die kunnen squeezen, betaal je te vaak voor een flop die je mist${oop}.`:dom?`Tegen een ${s.opener}-open is ${h} te zwak: je bent vaak gedomineerd door betere handen met dezelfde hoge kaart${oop}.`:`Tegen een ${s.opener}-open haalt ${h} te weinig equity om winstgevend door te spelen${oop}.`)+(s.id==="sbbtn"?" Callen is uit de SB geen optie, dus wat niet goed genoeg is voor een 3-bet, fold je.":"")}
+  if(d==="strak"){if(m.r==="Call")return s.hero==="BB"?`In de BB betaal je 1,5bb om een pot van 5,5bb te spelen: je hebt maar zo'n 27% equity nodig. ${h} haalt dat ruim${v(h[1])<8?", ook al voelt hij zwak":""}.`:`${h} doet het goed genoeg tegen een ${s.opener}-range om met positie door te spelen.`;
     return s.id==="sbbtn"?`De button opent zo breed dat ${h} vóór zijn range ligt: 3-bet voor value en initiatief. Folden laat geld liggen.`:isVal(h)?`${h} is een value-3-bet: je wilt geld in de pot met een hand die vóór zijn range ligt.`:`${h} is een bluf-3-bet: hij blokkeert sterke handen en is speelbaar als je gecalld wordt. Folden laat die fold equity liggen.`}
-  if(d==="passief")return isVal(h)?`${h} is te sterk om te flatten: 3-bet om de pot op te bouwen en hem geen goedkope flop te geven.`:`Als call is ${h} zwak, want vaak gedomineerd of uit positie. Als 3-bet werkt hij wel: blockers en fold equity.`;
+  if(d==="passief")return isVal(h)?`${h} is te sterk om te flatten: 3-bet om de pot op te bouwen en hem geen goedkope flop te geven.`:`Als call is ${h} zwak: hij is vaak gedomineerd${s.hero==="SB"||s.hero==="BB"?" en je speelt uit positie":""}. Als 3-bet werkt hij wel: blockers en fold equity.`;
   return`${h} is te zwak voor een value-3-bet maar te goed om te folden. Met een call houd je de zwakkere handen in zijn range; die zouden tegen een 3-bet folden.`}
 const TEND={los:"Je grootste lek: te veel handen spelen. Dat is op microstakes de duurste fout, want je komt in potten met gedomineerde handen.",strak:"Je grootste lek: te veel folden. Dat is goedkoper dan te los spelen, maar je laat steals en goedkope verdedigingen liggen.",passief:"Je grootste lek: flatten waar een 3-bet hoort. Je geeft initiatief en value weg.",agressief:"Je grootste lek: 3-betten waar callen beter is. Je jaagt precies de handen weg die je wilt verslaan."};
 function review(b){const mis=b.filter(m=>m.a!==m.r),g={},cnt={los:0,strak:0,passief:0,agressief:0},per={};
@@ -282,9 +285,11 @@ function answer(a){if(done||!cur.s.acts.includes(a))return;done=true;const s=cur
   st.n++;st.per[s.id]=st.per[s.id]||[0,0];st.per[s.id][1]++;if(ok){st.ok++;st.streak++;st.per[s.id][0]++}else{st.streak=0;st.mist.unshift([s.name,cur.h,a,cur.right]);st.mist=st.mist.slice(0,10)}
   st.block.push({s:s.id,h:cur.h,a,r:cur.right});if(st.block.length>=BLOCK){pend=review(st.block);st.reviews.unshift(pend);st.reviews=st.reviews.slice(0,20);st.block=[]}save();
   render();document.querySelectorAll("#acts button").forEach(b=>{if(b.dataset.a===cur.right)b.classList.add("right")});
-  const why=cur.right==="Fold"?`${cur.h} valt buiten deze range.`:`${cur.h} zit in de ${cur.right.toLowerCase()}-range van deze spot.`;
-  $("verdict").innerHTML=`<div class="big ${ok?"ok":"bad"}">${ok?"Goed":"Fout"}: ${cur.right}${ok?"":` (jij: ${a})`}</div><p>${why} ${s.tip}</p>${grid()}<button class="next" id="nx">${pend?"Bekijk je overzicht van 25 handen":"Volgende hand"} <kbd style="font-size:12px;opacity:.8">spatie</kbd></button>`;
-  $("nx").onclick=goNext;if(!mobile())$("nx").focus({preventScroll:true})}
+  const base=cur.right==="Fold"?`${cur.h} valt buiten deze range.`:`${cur.h} zit in de ${cur.right.toLowerCase()}-range van deze spot.`;
+  const why=ok?base:logic(s,{h:cur.h,a,r:cur.right,s:s.id}),c=cat(cur.h);
+  $("verdict").innerHTML=`<div class="big ${ok?"ok":"bad"}">${ok?"Goed":"Fout"}: ${cur.right}${ok?"":` (jij: ${a})`}</div><p class="why1">${why}</p><p class="hcat">${WHY[c]}</p>${grid()}<button class="next" id="nx">${pend?"Bekijk je overzicht van 25 handen":"Volgende hand"} <kbd style="font-size:12px;opacity:.8">spatie</kbd></button>`;
+  $("nx").onclick=goNext;if(!mobile())$("nx").focus({preventScroll:true});
+  else{const r=window.matchMedia("(prefers-reduced-motion: reduce)").matches;window.scrollTo({top:Math.max(0,$("verdict").getBoundingClientRect().top+window.scrollY-10),behavior:r?"auto":"smooth"})}}
 function stats(){$("tot").textContent=st.n;$("stk").textContent=st.streak;$("pct").textContent=st.n?Math.round(st.ok/st.n*100)+"%":"–";
   const rows=SPOTS.filter(s=>st.per[s.id]).map(s=>{const[o,n]=st.per[s.id],p=Math.round(o/n*100);return`<div class="row"><span>${s.name}</span><span class="n">${p}% · ${n}</span><div class="bar"><i style="width:${p}%;background:${p<70?"var(--red)":p<90?"var(--gold)":"var(--ok)"}"></i></div></div>`});
   $("perspot").innerHTML=rows.length?rows.join(""):'<p class="note" style="margin:0">Per spot zie je hier je score. Onder 90% = nog niet automatisch.</p>';
